@@ -185,5 +185,11 @@
     <string name="dock_behavior_hide_on_action">Se puede ocultar con acción</string>
     <string name="dock_behavior_hide_after_time">Se oculta después de un tiempo</string>
     <string name="hide_timeout_label">Tiempo de ocultación (segundos)</string>
+
+    <!-- Hardcoded strings moved to resources -->
+    <string name="update_error_connect">Error al conectar con GitHub: %1$d</string>
+    <string name="update_error_no_apk">No se encontró APK en el release</string>
+    <string name="notification_channel_name">Canal del servicio en segundo plano</string>
+    <string name="notification_channel_desc">Canal para el servicio en background</string>
 </resources>
 

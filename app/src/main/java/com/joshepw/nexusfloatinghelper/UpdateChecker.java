@@ -70,7 +70,7 @@ public class UpdateChecker {
 
                 int responseCode = connection.getResponseCode();
                 if (responseCode != HttpURLConnection.HTTP_OK) {
-                    callback.onError("Error al conectar con GitHub: " + responseCode);
+                    callback.onError(context.getString(R.string.update_error_connect, responseCode));
                     return;
                 }
 
@@ -106,7 +106,7 @@ public class UpdateChecker {
                 }
 
                 if (downloadUrl == null) {
-                    callback.onError("No se encontró APK en el release");
+                    callback.onError(context.getString(R.string.update_error_no_apk));
                     return;
                 }
 

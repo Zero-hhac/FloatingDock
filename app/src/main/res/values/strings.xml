@@ -185,4 +185,10 @@
     <string name="dock_behavior_hide_on_action">Hide on action</string>
     <string name="dock_behavior_hide_after_time">Hide after time</string>
     <string name="hide_timeout_label">Hide timeout (seconds)</string>
+
+    <!-- Hardcoded strings moved to resources -->
+    <string name="update_error_connect">Error connecting to GitHub: %1$d</string>
+    <string name="update_error_no_apk">No APK found in the release</string>
+    <string name="notification_channel_name">Background Service Channel</string>
+    <string name="notification_channel_desc">Channel for the background service</string>
 </resources>
