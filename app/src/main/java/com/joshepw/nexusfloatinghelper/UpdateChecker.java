@@ -1,49 +1,65 @@
 package com.joshepw.nexusfloatinghelper;
 
-import android.app.DownloadManager;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
-import android.content.pm.PackageManager;
 import android.net.Uri;
-import android.os.Build;
-import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 
-import com.google.gson.Gson;
-import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
-public class UpdateChecker {
+/**
+ * 检查 GitHub Releases 上是否有新版本。
+ *
+ * 安全调整：
+ * - 仓库改为 Zero-hhac/FloatingDock（之前指向原作者仓库）。
+ * - 不再在应用内用 DownloadManager 下载 APK（原实现不校验下载地址、用 tag 名拼文件名，
+ *   还需要 REQUEST_INSTALL_PACKAGES / WRITE_EXTERNAL_STORAGE 权限）。
+ *   现在只用浏览器打开 Release 页面，由用户自行下载，系统安装器会校验签名。
+ * - 打开的链接必须是本仓库在 github.com 上的 HTTPS 地址，否则退回固定的 Releases 页面。
+ * - 所有回调都切回主线程（原实现有两处在子线程直接回调，弹 Toast 会崩溃）。
+ */
+public final class UpdateChecker {
     private static final String TAG = "UpdateChecker";
-    private static final String GITHUB_API_URL = "https://api.github.com/repos/joshepw/FloatingDock/releases/latest";
-    private static final String GITHUB_REPO_URL = "https://github.com/joshepw/FloatingDock";
+    private static final String GITHUB_API_URL =
+        "https://api.github.com/repos/Zero-hhac/FloatingDock/releases/latest";
+    private static final String GITHUB_REPO_URL = "https://github.com/Zero-hhac/FloatingDock";
+    private static final String RELEASES_URL = GITHUB_REPO_URL + "/releases";
+    private static final int MAX_RESPONSE_CHARS = 512 * 1024;
+
+    private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+
+    private UpdateChecker() {
+    }
 
     public static class UpdateInfo {
-        private String versionName;
-        private int versionCode;
-        private String downloadUrl;
-        private String releaseNotes;
-        private boolean hasUpdate;
+        private final String versionName;
+        private final String releaseUrl;
+        private final String releaseNotes;
 
-        public UpdateInfo(String versionName, int versionCode, String downloadUrl, String releaseNotes, boolean hasUpdate) {
+        UpdateInfo(String versionName, String releaseUrl, String releaseNotes) {
             this.versionName = versionName;
-            this.versionCode = versionCode;
-            this.downloadUrl = downloadUrl;
+            this.releaseUrl = releaseUrl;
             this.releaseNotes = releaseNotes;
-            this.hasUpdate = hasUpdate;
         }
 
         public String getVersionName() { return versionName; }
-        public int getVersionCode() { return versionCode; }
-        public String getDownloadUrl() { return downloadUrl; }
+        public String getReleaseUrl() { return releaseUrl; }
         public String getReleaseNotes() { return releaseNotes; }
-        public boolean hasUpdate() { return hasUpdate; }
     }
 
     public interface UpdateCheckCallback {
@@ -53,144 +69,134 @@ public class UpdateChecker {
     }
 
     public static void checkForUpdates(Context context, UpdateCheckCallback callback) {
-        new Thread(() -> {
+        final Context app = context.getApplicationContext();
+        EXECUTOR.execute(() -> {
+            HttpURLConnection connection = null;
             try {
+                PackageInfo packageInfo = app.getPackageManager().getPackageInfo(app.getPackageName(), 0);
+                String currentVersionName = packageInfo.versionName != null ? packageInfo.versionName : "0";
 
-                PackageInfo packageInfo = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
-                int currentVersionCode = packageInfo.versionCode;
-                String currentVersionName = packageInfo.versionName;
-
-
-                URL url = new URL(GITHUB_API_URL);
-                HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+                connection = (HttpURLConnection) new URL(GITHUB_API_URL).openConnection();
                 connection.setRequestMethod("GET");
-                connection.setRequestProperty("Accept", "application/vnd.github.v3+json");
+                connection.setRequestProperty("Accept", "application/vnd.github+json");
                 connection.setConnectTimeout(10000);
                 connection.setReadTimeout(10000);
 
                 int responseCode = connection.getResponseCode();
+                if (responseCode == HttpURLConnection.HTTP_NOT_FOUND) {
+                    // 仓库还没有发布任何 Release
+                    MAIN.post(callback::onNoUpdateAvailable);
+                    return;
+                }
                 if (responseCode != HttpURLConnection.HTTP_OK) {
-                    callback.onError("Error al conectar con GitHub: " + responseCode);
+                    String msg = app.getString(R.string.update_error_connect, responseCode);
+                    MAIN.post(() -> callback.onError(msg));
                     return;
                 }
 
-
-                BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream()));
                 StringBuilder response = new StringBuilder();
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    response.append(line);
-                }
-                reader.close();
-                connection.disconnect();
-
-
-                Gson gson = new Gson();
-                JsonObject release = gson.fromJson(response.toString(), JsonObject.class);
-
-                String latestVersionName = release.get("tag_name").getAsString().replace("v", "");
-                String releaseNotes = release.has("body") ? release.get("body").getAsString() : "";
-
-
-                String downloadUrl = null;
-                if (release.has("assets")) {
-                    JsonArray assets = release.getAsJsonArray("assets");
-                    for (int i = 0; i < assets.size(); i++) {
-                        JsonObject asset = assets.get(i).getAsJsonObject();
-                        String assetName = asset.get("name").getAsString();
-                        if (assetName.endsWith(".apk")) {
-                            downloadUrl = asset.get("browser_download_url").getAsString();
-                            break;
+                try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
+                    char[] buf = new char[4096];
+                    int n;
+                    while ((n = reader.read(buf)) != -1) {
+                        response.append(buf, 0, n);
+                        if (response.length() > MAX_RESPONSE_CHARS) {
+                            throw new IllegalStateException("响应过大");
                         }
                     }
                 }
 
-                if (downloadUrl == null) {
-                    callback.onError("No se encontró APK en el release");
+                JsonObject release = JsonParser.parseString(response.toString()).getAsJsonObject();
+                String latestVersionName = normalizeTag(getString(release, "tag_name"));
+                String releaseNotes = getString(release, "body");
+                String releaseUrl = safeReleaseUrl(getString(release, "html_url"));
+
+                if (latestVersionName.isEmpty()) {
+                    MAIN.post(callback::onNoUpdateAvailable);
                     return;
                 }
 
-
-                boolean hasUpdate = isNewerVersion(currentVersionName, latestVersionName);
-
-
-                UpdateInfo updateInfo = new UpdateInfo(latestVersionName, -1, downloadUrl, releaseNotes, hasUpdate);
-
-
-                android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
-                if (hasUpdate) {
-                    handler.post(() -> callback.onUpdateAvailable(updateInfo));
+                if (isNewerVersion(currentVersionName, latestVersionName)) {
+                    UpdateInfo info = new UpdateInfo(latestVersionName, releaseUrl, releaseNotes);
+                    MAIN.post(() -> callback.onUpdateAvailable(info));
                 } else {
-                    handler.post(() -> callback.onNoUpdateAvailable());
+                    MAIN.post(callback::onNoUpdateAvailable);
                 }
-
             } catch (Exception e) {
-                Log.e(TAG, "Error al verificar actualizaciones", e);
-                android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
-                handler.post(() -> callback.onError("Error: " + e.getMessage()));
-            }
-        }).start();
-    }
-
-    private static boolean isNewerVersion(String currentVersion, String latestVersion) {
-        try {
-
-            String[] currentParts = currentVersion.split("\\.");
-            String[] latestParts = latestVersion.split("\\.");
-
-            int maxLength = Math.max(currentParts.length, latestParts.length);
-            for (int i = 0; i < maxLength; i++) {
-                int currentPart = i < currentParts.length ? Integer.parseInt(currentParts[i]) : 0;
-                int latestPart = i < latestParts.length ? Integer.parseInt(latestParts[i]) : 0;
-
-                if (latestPart > currentPart) {
-                    return true;
-                } else if (latestPart < currentPart) {
-                    return false;
+                Log.e(TAG, "检查更新失败", e);
+                String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+                MAIN.post(() -> callback.onError(msg));
+            } finally {
+                if (connection != null) {
+                    connection.disconnect();
                 }
             }
-            return false; 
-        } catch (Exception e) {
-            Log.e(TAG, "Error al comparar versiones", e);
-
-            return !currentVersion.equals(latestVersion);
-        }
+        });
     }
 
-    public static void downloadUpdate(Context context, String downloadUrl, String versionName) {
-        try {
-            DownloadManager downloadManager = (DownloadManager) context.getSystemService(Context.DOWNLOAD_SERVICE);
-            if (downloadManager == null) {
-                Log.e(TAG, "DownloadManager no disponible");
-                return;
+    private static String getString(JsonObject obj, String key) {
+        JsonElement el = obj.get(key);
+        return el != null && !el.isJsonNull() ? el.getAsString() : "";
+    }
+
+    /** 去掉 tag 前缀 v/V，只保留开头的数字与点，例如 "v1.2.3-beta" -> "1.2.3"。 */
+    static String normalizeTag(String tag) {
+        if (tag == null) return "";
+        String t = tag.trim();
+        if (t.startsWith("v") || t.startsWith("V")) {
+            t = t.substring(1);
+        }
+        StringBuilder sb = new StringBuilder();
+        for (char c : t.toCharArray()) {
+            if (Character.isDigit(c) || c == '.') {
+                sb.append(c);
+            } else {
+                break;
             }
+        }
+        return sb.toString();
+    }
 
-            Uri uri = Uri.parse(downloadUrl);
-            DownloadManager.Request request = new DownloadManager.Request(uri);
-            request.setTitle(context.getString(R.string.downloading_update_title, versionName));
-            request.setDescription(context.getString(R.string.downloading_update_desc));
-            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-            request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "FloatingDock_" + versionName + ".apk");
+    /** 只接受本仓库的 github.com HTTPS 链接，否则退回 Releases 列表页。 */
+    static String safeReleaseUrl(String url) {
+        if (url != null && url.startsWith(GITHUB_REPO_URL + "/releases/")) {
+            return url;
+        }
+        return RELEASES_URL;
+    }
 
+    static boolean isNewerVersion(String currentVersion, String latestVersion) {
+        String[] currentParts = normalizeTag(currentVersion).split("\\.");
+        String[] latestParts = normalizeTag(latestVersion).split("\\.");
+        int maxLength = Math.max(currentParts.length, latestParts.length);
+        for (int i = 0; i < maxLength; i++) {
+            int currentPart = parsePart(currentParts, i);
+            int latestPart = parsePart(latestParts, i);
+            if (latestPart != currentPart) {
+                return latestPart > currentPart;
+            }
+        }
+        return false;
+    }
 
-            request.setAllowedOverMetered(true);
-            request.setAllowedOverRoaming(true);
-
-            long downloadId = downloadManager.enqueue(request);
-            Log.d(TAG, "Descarga iniciada con ID: " + downloadId);
-
-        } catch (Exception e) {
-            Log.e(TAG, "Error al iniciar descarga", e);
+    private static int parsePart(String[] parts, int i) {
+        if (i >= parts.length || parts[i].isEmpty()) return 0;
+        try {
+            return Integer.parseInt(parts[i]);
+        } catch (NumberFormatException e) {
+            return 0;
         }
     }
 
-    public static void openGitHubReleases(Context context) {
+    /** 用浏览器打开 Release 页面；url 为空时打开 Releases 列表。 */
+    public static void openReleasePage(Context context, String url) {
         try {
-            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(GITHUB_REPO_URL + "/releases"));
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(safeReleaseUrl(url)));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             context.startActivity(intent);
-        } catch (Exception e) {
-            Log.e(TAG, "Error al abrir GitHub", e);
+        } catch (ActivityNotFoundException e) {
+            Log.e(TAG, "没有可用的浏览器", e);
         }
     }
 }
-

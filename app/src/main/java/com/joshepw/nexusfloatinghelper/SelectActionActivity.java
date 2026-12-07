@@ -36,7 +36,7 @@ public class SelectActionActivity extends AppCompatActivity {
                     startActivity(intent);
                     finish();
                 } catch (Exception e) {
-                    android.util.Log.e("SelectActionActivity", "Error al abrir SelectIconActivity", e);
+                    android.util.Log.e("SelectActionActivity", "打开 SelectIconActivity 失败", e);
                     android.widget.Toast.makeText(this, getString(R.string.error_selecting_action), android.widget.Toast.LENGTH_SHORT).show();
                 }
             });
@@ -62,7 +62,7 @@ public class SelectActionActivity extends AppCompatActivity {
                 public void afterTextChanged(Editable s) {}
             });
         } catch (Exception e) {
-            android.util.Log.e("SelectActionActivity", "Error en onCreate", e);
+            android.util.Log.e("SelectActionActivity", "onCreate 出错", e);
             android.widget.Toast.makeText(this, getString(R.string.error_loading_actions, e.getMessage()), android.widget.Toast.LENGTH_LONG).show();
             finish();
         }

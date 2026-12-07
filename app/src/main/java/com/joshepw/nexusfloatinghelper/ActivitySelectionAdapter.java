@@ -156,7 +156,7 @@ public class ActivitySelectionAdapter extends RecyclerView.Adapter<RecyclerView.
                     }
                 });
             } catch (Exception e) {
-                android.util.Log.e("ActivitySelectionAdapter", "Error al bindear activity", e);
+                android.util.Log.e("ActivitySelectionAdapter", "绑定 Activity 列表项出错", e);
             }
         }
     }

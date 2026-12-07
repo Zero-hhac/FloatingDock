@@ -22,13 +22,13 @@ public class AppUtils {
         List<AppInfo> apps = new ArrayList<>();
 
         if (context == null) {
-            Log.e(TAG, "Context es null");
+            Log.e(TAG, "Context 为 null");
             return apps;
         }
 
         PackageManager pm = context.getPackageManager();
         if (pm == null) {
-            Log.e(TAG, "PackageManager es null");
+            Log.e(TAG, "PackageManager 为 null");
             return apps;
         }
 
@@ -55,7 +55,7 @@ public class AppUtils {
                     }
                 }
             } catch (Exception e) {
-                Log.w(TAG, "Error al obtener apps con launcher: " + e.getMessage());
+                Log.w(TAG, "获取带启动器入口的应用失败：" + e.getMessage());
             }
 
 
@@ -85,10 +85,10 @@ public class AppUtils {
                     }
                 }
             } catch (SecurityException e) {
-                Log.e(TAG, "Error de seguridad al obtener apps instaladas. Verifica permisos: " + e.getMessage());
+                Log.e(TAG, "获取已安装应用时出现安全异常，请检查权限：" + e.getMessage());
 
             } catch (Exception e) {
-                Log.w(TAG, "Error al obtener todas las apps instaladas: " + e.getMessage());
+                Log.w(TAG, "获取全部已安装应用失败：" + e.getMessage());
             }
 
 
@@ -140,15 +140,15 @@ public class AppUtils {
 
                     apps.add(new AppInfo(packageName, appName, icon, isSystemApp, isLaunchable, hasMultipleActivities));
                 } catch (PackageManager.NameNotFoundException e) {
-                    Log.w(TAG, "App no encontrada: " + packageName);
+                    Log.w(TAG, "未找到应用：" + packageName);
                 } catch (Exception e) {
-                    Log.w(TAG, "Error al procesar app " + packageName + ": " + e.getMessage());
+                    Log.w(TAG, "处理应用出错 " + packageName + ": " + e.getMessage());
                 }
             }
 
-            Log.d(TAG, "Total apps encontradas: " + apps.size());
+            Log.d(TAG, "共找到应用：" + apps.size());
         } catch (Exception e) {
-            Log.e(TAG, "Error general al obtener apps", e);
+            Log.e(TAG, "获取应用列表出错", e);
         }
 
         return apps;

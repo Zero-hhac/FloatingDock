@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- App Name -->
+    <!-- 应用名称 -->
     <string name="app_name">Floating Dock</string>
     
-    <!-- Service Notification -->
+    <!-- 前台服务通知 -->
     <string name="service_notification_title">Nexus Floating Helper</string>
     <string name="service_notification_text">Service running</string>
     
-    <!-- Main Activity -->
+    <!-- 主界面 -->
     <string name="apps_dock_title">Dock Apps</string>
     <string name="add_app_button">Add App to Dock</string>
     <string name="dock_config_title">Dock Configuration</string>
     <string name="save_config_button">Save Configuration</string>
     <string name="start_service_button">Start/Restart Service</string>
     
-    <!-- Position Labels -->
+    <!-- 位置选项 -->
     <string name="position_label">Initial position:</string>
     <string name="position_top_left">Top Left</string>
     <string name="position_top_center">Top Center</string>
@@ -25,7 +25,7 @@
     <string name="position_bottom_center">Bottom Center</string>
     <string name="position_bottom_right">Bottom Right</string>
     
-    <!-- Configuration Labels -->
+    <!-- 设置项标签 -->
     <string name="background_color_label">Background color (hex):</string>
     <string name="background_alpha_label">Background alpha (0-255):</string>
     <string name="icon_size_label">Icon size (dp):</string>
@@ -37,7 +37,7 @@
     <string name="position_margin_x_label">Horizontal margin (dp):</string>
     <string name="position_margin_y_label">Vertical margin (dp):</string>
     
-    <!-- Hints -->
+    <!-- 输入提示 -->
     <string name="hint_color_hex">000000</string>
     <string name="hint_icon_color_hex">FFFFFF</string>
     <string name="hint_icon_size">24</string>
@@ -49,28 +49,28 @@
     <string name="hint_margin">16</string>
     <string name="hint_package_name">package.name.example</string>
     
-    <!-- Select App Activity -->
+    <!-- 选择应用 -->
     <string name="search_app_hint">Search app…</string>
     
-    <!-- Select Activity Activity -->
+    <!-- 选择 Activity -->
     <string name="select_activity_title">Select an Activity</string>
     <string name="search_activity_hint">Search activity…</string>
     <string name="non_launchable_activities">Non-launchable Activities</string>
     <string name="non_launchable_apps">Non-launchable Apps</string>
     
-    <!-- Select Action Activity -->
+    <!-- 选择系统动作 -->
     <string name="select_action_title">Select a System Action</string>
     <string name="search_action_hint">Search action…</string>
     
-    <!-- Add Action Item -->
+    <!-- 添加动作项 -->
     <string name="add_system_action">Add system action</string>
     <string name="add_system_action_desc">Home, Back, Volume, Play, etc.</string>
     
-    <!-- Manual Entry Item -->
+    <!-- 手动输入项 -->
     <string name="manual_entry_title_text">Enter package name manually</string>
     <string name="manual_entry_desc_text">If the app does not appear in the list</string>
     
-    <!-- System Actions -->
+    <!-- 系统动作 -->
     <string name="action_home">Home</string>
     <string name="action_home_desc">Go to home screen</string>
     <string name="action_back">Back</string>
@@ -100,7 +100,7 @@
     <string name="action_hide_dock">Hide Dock</string>
     <string name="action_hide_dock_desc">Hide the floating dock</string>
     
-    <!-- Manual Entry Dialog -->
+    <!-- 手动输入对话框 -->
     <string name="manual_entry_title">Enter Package Name</string>
     <string name="manual_entry_message">Enter the package name of the application you want to add</string>
     <string name="button_continue">Continue</string>
@@ -108,14 +108,14 @@
     <string name="error_package_not_found">Package name not found</string>
     <string name="error_enter_package">Please enter a package name</string>
     
-    <!-- Dock App Item -->
+    <!-- Dock 列表项 -->
     <string name="icon_native">Icon: Native</string>
     <string name="icon_format">Icon: %1$s</string>
     
-    <!-- Icon Selection -->
+    <!-- 图标选择 -->
     <string name="icon_native_text">Native icon</string>
     
-    <!-- Messages -->
+    <!-- 提示消息 -->
     <string name="service_started">Service started</string>
     <string name="service_start_error">Error starting service: %1$s</string>
     <string name="overlay_permission_required">You need overlay permission first</string>
@@ -137,7 +137,7 @@
     <string name="config_saved">Configuration saved</string>
     <string name="action_prefix">Action: %1$s</string>
     
-    <!-- Validation Messages -->
+    <!-- 校验提示 -->
     <string name="error_icon_size_range">Icon size must be between 1 and 200</string>
     <string name="error_border_radius_range">Border radius must be between 0 and 100</string>
     <string name="error_background_color_invalid">Invalid background color (use hex)</string>
@@ -148,24 +148,21 @@
     <string name="error_margin_x_range">Horizontal margin must be between -200 and 200</string>
     <string name="error_margin_y_range">Vertical margin must be between -200 and 200</string>
     
-    <!-- Update Checker -->
+    <!-- 检查更新 -->
     <string name="check_updates">Check for updates</string>
     <string name="update_available_title">Update Available</string>
     <string name="update_available_message">A new version (%1$s) is available. Current version: %2$s\n\nWould you like to download it?</string>
-    <string name="update_download">Download</string>
     <string name="update_later">Later</string>
     <string name="update_no_update">You are using the latest version</string>
     <string name="update_check_error">Error checking for updates: %1$s</string>
     <string name="update_checking">Checking for updates…</string>
-    <string name="downloading_update_title">Downloading Floating Dock %1$s</string>
-    <string name="downloading_update_desc">The update will be available in your downloads folder</string>
     <string name="update_open_github">Open GitHub Releases</string>
     
-    <!-- Select Icon Activity -->
+    <!-- 选择图标 -->
     <string name="select_icon_title">Select an Icon</string>
     <string name="search_icon_hint">Search icon…</string>
     
-    <!-- Auto Start -->
+    <!-- 开机启动应用 -->
     <string name="auto_start_app">Auto start app</string>
     <string name="auto_start_dialog_title">Auto Start on Boot</string>
     <string name="auto_start_dialog_message">Do you want this app to launch automatically when the system starts?</string>
@@ -176,14 +173,40 @@
     <string name="delete">Delete</string>
     <string name="drag_handle_desc">Drag to reorder</string>
     
-    <!-- Draggable -->
+    <!-- 可拖动 -->
     <string name="dock_draggable_label">Draggable dock</string>
     
-    <!-- Dock Behavior -->
+    <!-- Dock 行为 -->
     <string name="dock_behavior_label">Dock behavior:</string>
     <string name="dock_behavior_fixed">Fixed</string>
     <string name="dock_behavior_hide_on_action">Hide on action</string>
     <string name="dock_behavior_hide_after_time">Hide after time</string>
     <string name="hide_timeout_label">Hide timeout (seconds)</string>
+
+    <!-- 原硬编码文本 -->
+    <string name="update_error_connect">Error connecting to GitHub: %1$d</string>
+    <string name="notification_channel_name">Background Service Channel</string>
+    <string name="notification_channel_desc">Channel for the background service</string>
+
+    <!-- 权限引导与无障碍服务 -->
+    <string name="permissions_title">Permissions &amp; setup</string>
+    <string name="permission_status_format">Overlay: %1$s\nAccessibility (Back/Home/Recents): %2$s\nNotifications: %3$s\nPhone (answer/end call actions): %4$s</string>
+    <string name="permission_status_on">On</string>
+    <string name="permission_status_off">Off</string>
+    <string name="grant_overlay_button">Grant overlay permission</string>
+    <string name="enable_accessibility_button">Enable accessibility service (needed for Back/Recents)</string>
+    <string name="grant_notification_button">Allow notifications</string>
+    <string name="grant_call_button">Grant phone permission (answer/end call)</string>
+    <string name="battery_settings_button">Keep alive settings (Xiaomi/HyperOS)</string>
+    <string name="accessibility_required_toast">Please enable the Floating Dock accessibility service in system settings first</string>
+    <string name="call_permission_required_toast">Phone permission is required to answer or end calls</string>
+    <string name="accessibility_dialog_title">Enable accessibility service</string>
+    <string name="accessibility_dialog_message">The Back, Recents and Home buttons are performed through the Android accessibility service.\n\nThis service does not read screen content and collects no data. It is only used to perform these global actions.\n\nTap "Open settings", then find Floating Dock under downloaded apps / installed services and turn it on.</string>
+    <string name="accessibility_dialog_go">Open settings</string>
+    <string name="battery_dialog_title">Keep the dock from being killed</string>
+    <string name="battery_dialog_message">Xiaomi / HyperOS aggressively kills background apps. The app details page will open next. Please:\n\n1. Turn on Autostart\n2. Set Battery saver to No restrictions\n3. Make sure notifications are allowed\n\nAlso lock this app in the Recents screen so "clear all" does not close it.</string>
+    <string name="accessibility_service_label">Floating Dock</string>
+    <string name="accessibility_service_description">Makes the Back, Home and Recents buttons on the floating dock work. This service does not read screen content and collects no data.</string>
+    <string name="accessibility_service_summary">Performs Back / Home / Recents</string>
 </resources>
 

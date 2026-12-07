@@ -186,7 +186,7 @@ public class AppSelectionAdapter extends RecyclerView.Adapter<RecyclerView.ViewH
                     }
                 });
             } catch (Exception e) {
-                android.util.Log.e("AppSelectionAdapter", "Error al bindear app", e);
+                android.util.Log.e("AppSelectionAdapter", "绑定应用列表项出错", e);
             }
         }
     }

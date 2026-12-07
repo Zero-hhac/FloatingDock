@@ -13,3 +13,9 @@
 .externalNativeBuild
 .cxx
 local.properties
+# 构建产物与 IDE 文件不要提交
+/app/release/
+*.apk
+*.aab
+*.dm
+.idea/

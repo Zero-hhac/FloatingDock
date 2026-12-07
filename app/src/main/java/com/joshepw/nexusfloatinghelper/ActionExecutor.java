@@ -1,526 +1,198 @@
 package com.joshepw.nexusfloatinghelper;
 
-import android.app.Instrumentation;
+import android.Manifest;
+import android.accessibilityservice.AccessibilityService;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.media.AudioManager;
 import android.os.Build;
+import android.os.SystemClock;
 import android.telecom.TelecomManager;
 import android.util.Log;
 import android.view.KeyEvent;
+import android.widget.Toast;
 
-public class ActionExecutor {
+import androidx.core.content.ContextCompat;
+
+/**
+ * 系统动作执行器。
+ *
+ * 旧版本用 Instrumentation.sendKeyDownUpSync 模拟按键，这需要 INJECT_EVENTS 签名级权限，
+ * 普通应用在真机上调用会直接抛 SecurityException（而且不能在主线程调用），
+ * 所以“返回 / 最近任务”等动作在大多数手机上完全无效。
+ *
+ * 现在的实现全部走公开 API：
+ * - 返回 / 主页 / 最近任务：无障碍服务 performGlobalAction（主页额外有 Launcher Intent 兜底）
+ * - 音量：AudioManager.adjustStreamVolume
+ * - 媒体控制：AudioManager.dispatchMediaKeyEvent（交给当前活跃的媒体会话）
+ * - 接听 / 挂断：TelecomManager（需要运行时授予 ANSWER_PHONE_CALLS）
+ * - 语音助手：ACTION_VOICE_COMMAND，失败时退回 ACTION_ASSIST
+ */
+public final class ActionExecutor {
     private static final String TAG = "ActionExecutor";
+
+    private ActionExecutor() {
+    }
 
     public static boolean executeAction(Context context, String actionId) {
         if (actionId == null || actionId.isEmpty()) {
-            Log.e(TAG, "ActionId es null o vacío");
+            Log.e(TAG, "actionId 为空");
             return false;
         }
 
         try {
             switch (actionId) {
-
                 case "home":
                     return executeHome(context);
                 case "back":
-                    return executeBack(context);
+                    return executeGlobal(context, AccessibilityService.GLOBAL_ACTION_BACK);
                 case "recent":
-                    return executeRecent(context);
-
+                    return executeGlobal(context, AccessibilityService.GLOBAL_ACTION_RECENTS);
 
                 case "volume_up":
-                    return executeVolumeUp(context);
+                    return adjustVolume(context, AudioManager.ADJUST_RAISE);
                 case "volume_down":
-                    return executeVolumeDown(context);
+                    return adjustVolume(context, AudioManager.ADJUST_LOWER);
                 case "volume_mute":
-                    return executeVolumeMute(context);
-
+                    return adjustVolume(context, AudioManager.ADJUST_TOGGLE_MUTE);
 
                 case "media_play":
-                    return executeMediaPlay(context);
+                    return dispatchMediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY);
                 case "media_pause":
-                    return executeMediaPause(context);
+                    return dispatchMediaKey(context, KeyEvent.KEYCODE_MEDIA_PAUSE);
                 case "media_next":
-                    return executeMediaNext(context);
+                    return dispatchMediaKey(context, KeyEvent.KEYCODE_MEDIA_NEXT);
                 case "media_previous":
-                    return executeMediaPrevious(context);
-
+                    return dispatchMediaKey(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS);
 
                 case "answer_call":
-                    return executeAnswerCall(context);
+                    return answerCall(context);
                 case "end_call":
-                    return executeEndCall(context);
-
+                    return endCall(context);
 
                 case "voice_assistant":
-                    return executeVoiceAssistant(context);
-
+                    return startVoiceAssistant(context);
 
                 case "hide_dock":
-                    return executeHideDock(context);
+                    return hideDock(context);
 
                 default:
-                    Log.w(TAG, "Acción no reconocida: " + actionId);
+                    Log.w(TAG, "未知的动作：" + actionId);
                     return false;
             }
         } catch (Exception e) {
-            Log.e(TAG, "Error al ejecutar acción: " + actionId, e);
+            Log.e(TAG, "执行动作出错：" + actionId, e);
             return false;
         }
     }
 
+    // ---------------- 导航类（无障碍） ----------------
+
+    private static boolean executeGlobal(Context context, int globalAction) {
+        if (DockAccessibilityService.performGlobal(globalAction)) {
+            return true;
+        }
+        Log.w(TAG, "无障碍服务未开启，无法执行全局动作：" + globalAction);
+        Toast.makeText(context, R.string.accessibility_required_toast, Toast.LENGTH_LONG).show();
+        return false;
+    }
 
     private static boolean executeHome(Context context) {
-        try {
-            Instrumentation inst = new Instrumentation();
-            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_HOME);
+        if (DockAccessibilityService.performGlobal(AccessibilityService.GLOBAL_ACTION_HOME)) {
             return true;
-        } catch (SecurityException e) {
-            Log.e(TAG, "SecurityException al ejecutar Home con KeyEvent (permiso denegado), intentando con Intent", e);
+        }
+        // 兜底：未开启无障碍时用 Launcher Intent 回到桌面
+        try {
+            Intent intent = new Intent(Intent.ACTION_MAIN);
+            intent.addCategory(Intent.CATEGORY_HOME);
+            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(intent);
+            return true;
+        } catch (Exception e) {
+            Log.e(TAG, "通过 Intent 返回桌面失败", e);
+            return false;
+        }
+    }
+
+    // ---------------- 音量 / 媒体 ----------------
+
+    private static boolean adjustVolume(Context context, int direction) {
+        AudioManager audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+        if (audioManager == null) {
+            return false;
+        }
+        audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI);
+        return true;
+    }
+
+    private static boolean dispatchMediaKey(Context context, int keyCode) {
+        AudioManager audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+        if (audioManager == null) {
+            return false;
+        }
+        long now = SystemClock.uptimeMillis();
+        audioManager.dispatchMediaKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0));
+        audioManager.dispatchMediaKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0));
+        return true;
+    }
+
+    // ---------------- 通话 ----------------
+
+    private static boolean hasCallPermission(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return false;
+        }
+        return ContextCompat.checkSelfPermission(context, Manifest.permission.ANSWER_PHONE_CALLS)
+            == PackageManager.PERMISSION_GRANTED;
+    }
+
+    @SuppressWarnings({"MissingPermission", "deprecation"})
+    private static boolean answerCall(Context context) {
+        if (!hasCallPermission(context)) {
+            Toast.makeText(context, R.string.call_permission_required_toast, Toast.LENGTH_LONG).show();
+            return false;
+        }
+        TelecomManager telecomManager = (TelecomManager) context.getSystemService(Context.TELECOM_SERVICE);
+        if (telecomManager == null) {
+            return false;
+        }
+        telecomManager.acceptRingingCall();
+        return true;
+    }
+
+    @SuppressWarnings({"MissingPermission", "deprecation"})
+    private static boolean endCall(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P || !hasCallPermission(context)) {
+            Toast.makeText(context, R.string.call_permission_required_toast, Toast.LENGTH_LONG).show();
+            return false;
+        }
+        TelecomManager telecomManager = (TelecomManager) context.getSystemService(Context.TELECOM_SERVICE);
+        return telecomManager != null && telecomManager.endCall();
+    }
+
+    // ---------------- 其他 ----------------
+
+    private static boolean startVoiceAssistant(Context context) {
+        String[] actions = {Intent.ACTION_VOICE_COMMAND, Intent.ACTION_ASSIST};
+        for (String action : actions) {
             try {
-                Intent intent = new Intent(Intent.ACTION_MAIN);
-                intent.addCategory(Intent.CATEGORY_HOME);
+                Intent intent = new Intent(action);
                 intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 context.startActivity(intent);
                 return true;
-            } catch (Exception e2) {
-                Log.e(TAG, "Error al ejecutar Home con Intent", e2);
-                return false;
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Error al ejecutar Home con KeyEvent, intentando con Intent", e);
-            try {
-                Intent intent = new Intent(Intent.ACTION_MAIN);
-                intent.addCategory(Intent.CATEGORY_HOME);
-                intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                context.startActivity(intent);
-                return true;
-            } catch (Exception e2) {
-                Log.e(TAG, "Error al ejecutar Home con Intent", e2);
-                return false;
+            } catch (ActivityNotFoundException e) {
+                Log.w(TAG, "没有应用处理 " + action);
             }
         }
+        return false;
     }
 
-    private static boolean executeBack(Context context) {
-        try {
-            Instrumentation inst = new Instrumentation();
-            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
-            return true;
-        } catch (SecurityException e) {
-            Log.e(TAG, "SecurityException al ejecutar Back (permiso denegado)", e);
-            return false;
-        } catch (Exception e) {
-            Log.e(TAG, "Error al ejecutar Back", e);
-            return false;
-        }
-    }
-
-    private static boolean executeRecent(Context context) {
-        try {
-            Instrumentation inst = new Instrumentation();
-            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_APP_SWITCH);
-            return true;
-        } catch (SecurityException e) {
-            Log.e(TAG, "SecurityException al ejecutar Recent (permiso denegado)", e);
-            return false;
-        } catch (Exception e) {
-            Log.e(TAG, "Error al ejecutar Recent", e);
-            return false;
-        }
-    }
-
-
-    private static boolean executeVolumeUp(Context context) {
-        try {
-            Instrumentation inst = new Instrumentation();
-            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_VOLUME_UP);
-            return true;
-        } catch (SecurityException e) {
-            Log.e(TAG, "SecurityException al ejecutar Volume Up con KeyEvent (permiso denegado), intentando con AudioManager", e);
-            try {
-                AudioManager audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
-                if (audioManager != null) {
-                    audioManager.adjustStreamVolume(
-                        AudioManager.STREAM_MUSIC,
-                        AudioManager.ADJUST_RAISE,
-                        AudioManager.FLAG_SHOW_UI
-                    );
-                    return true;
-                }
-                return false;
-            } catch (Exception e2) {
-                Log.e(TAG, "Error al ejecutar Volume Up con AudioManager", e2);
-                return false;
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Error al ejecutar Volume Up con KeyEvent, intentando con AudioManager", e);
-            try {
-                AudioManager audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
-                if (audioManager != null) {
-                    audioManager.adjustStreamVolume(
-                        AudioManager.STREAM_MUSIC,
-                        AudioManager.ADJUST_RAISE,
-                        AudioManager.FLAG_SHOW_UI
-                    );
-                    return true;
-                }
-                return false;
-            } catch (Exception e2) {
-                Log.e(TAG, "Error al ejecutar Volume Up con AudioManager", e2);
-                return false;
-            }
-        }
-    }
-
-    private static boolean executeVolumeDown(Context context) {
-        try {
-            Instrumentation inst = new Instrumentation();
-            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_VOLUME_DOWN);
-            return true;
-        } catch (SecurityException e) {
-            Log.e(TAG, "SecurityException al ejecutar Volume Down con KeyEvent (permiso denegado), intentando con AudioManager", e);
-            try {
-                AudioManager audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
-                if (audioManager != null) {
-                    audioManager.adjustStreamVolume(
-                        AudioManager.STREAM_MUSIC,
-                        AudioManager.ADJUST_LOWER,
-                        AudioManager.FLAG_SHOW_UI
-                    );
-                    return true;
-                }
-                return false;
-            } catch (Exception e2) {
-                Log.e(TAG, "Error al ejecutar Volume Down con AudioManager", e2);
-                return false;
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Error al ejecutar Volume Down con KeyEvent, intentando con AudioManager", e);
-            try {
-                AudioManager audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
-                if (audioManager != null) {
-                    audioManager.adjustStreamVolume(
-                        AudioManager.STREAM_MUSIC,
-                        AudioManager.ADJUST_LOWER,
-                        AudioManager.FLAG_SHOW_UI
-                    );
-                    return true;
-                }
-                return false;
-            } catch (Exception e2) {
-                Log.e(TAG, "Error al ejecutar Volume Down con AudioManager", e2);
-                return false;
-            }
-        }
-    }
-
-    private static boolean executeVolumeMute(Context context) {
-        try {
-            Instrumentation inst = new Instrumentation();
-            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_VOLUME_MUTE);
-            return true;
-        } catch (SecurityException e) {
-            Log.e(TAG, "SecurityException al ejecutar Volume Mute con KeyEvent (permiso denegado), intentando con AudioManager", e);
-            try {
-                AudioManager audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
-                if (audioManager != null) {
-                    audioManager.adjustStreamVolume(
-                        AudioManager.STREAM_MUSIC,
-                        AudioManager.ADJUST_TOGGLE_MUTE,
-                        AudioManager.FLAG_SHOW_UI
-                    );
-                    return true;
-                }
-                return false;
-            } catch (Exception e2) {
-                Log.e(TAG, "Error al ejecutar Volume Mute con AudioManager", e2);
-                return false;
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Error al ejecutar Volume Mute con KeyEvent, intentando con AudioManager", e);
-            try {
-                AudioManager audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
-                if (audioManager != null) {
-                    audioManager.adjustStreamVolume(
-                        AudioManager.STREAM_MUSIC,
-                        AudioManager.ADJUST_TOGGLE_MUTE,
-                        AudioManager.FLAG_SHOW_UI
-                    );
-                    return true;
-                }
-                return false;
-            } catch (Exception e2) {
-                Log.e(TAG, "Error al ejecutar Volume Mute con AudioManager", e2);
-                return false;
-            }
-        }
-    }
-
-
-    private static boolean executeMediaPlay(Context context) {
-        try {
-            Instrumentation inst = new Instrumentation();
-            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_MEDIA_PLAY);
-            return true;
-        } catch (SecurityException e) {
-            Log.e(TAG, "SecurityException al ejecutar Media Play con KeyEvent (permiso denegado), intentando con Intent", e);
-            try {
-                Intent intent = new Intent(Intent.ACTION_MEDIA_BUTTON);
-                intent.putExtra(Intent.EXTRA_KEY_EVENT, new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY));
-                context.sendBroadcast(intent);
-                intent.putExtra(Intent.EXTRA_KEY_EVENT, new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY));
-                context.sendBroadcast(intent);
-                return true;
-            } catch (Exception e2) {
-                Log.e(TAG, "Error al ejecutar Media Play con Intent", e2);
-                return false;
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Error al ejecutar Media Play con KeyEvent, intentando con Intent", e);
-            try {
-                Intent intent = new Intent(Intent.ACTION_MEDIA_BUTTON);
-                intent.putExtra(Intent.EXTRA_KEY_EVENT, new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY));
-                context.sendBroadcast(intent);
-                intent.putExtra(Intent.EXTRA_KEY_EVENT, new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY));
-                context.sendBroadcast(intent);
-                return true;
-            } catch (Exception e2) {
-                Log.e(TAG, "Error al ejecutar Media Play con Intent", e2);
-                return false;
-            }
-        }
-    }
-
-    private static boolean executeMediaPause(Context context) {
-        try {
-            Instrumentation inst = new Instrumentation();
-            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_MEDIA_PAUSE);
-            return true;
-        } catch (SecurityException e) {
-            Log.e(TAG, "SecurityException al ejecutar Media Pause con KeyEvent (permiso denegado), intentando con Intent", e);
-            try {
-                Intent intent = new Intent(Intent.ACTION_MEDIA_BUTTON);
-                intent.putExtra(Intent.EXTRA_KEY_EVENT, new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PAUSE));
-                context.sendBroadcast(intent);
-                intent.putExtra(Intent.EXTRA_KEY_EVENT, new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PAUSE));
-                context.sendBroadcast(intent);
-                return true;
-            } catch (Exception e2) {
-                Log.e(TAG, "Error al ejecutar Media Pause con Intent", e2);
-                return false;
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Error al ejecutar Media Pause con KeyEvent, intentando con Intent", e);
-            try {
-                Intent intent = new Intent(Intent.ACTION_MEDIA_BUTTON);
-                intent.putExtra(Intent.EXTRA_KEY_EVENT, new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PAUSE));
-                context.sendBroadcast(intent);
-                intent.putExtra(Intent.EXTRA_KEY_EVENT, new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PAUSE));
-                context.sendBroadcast(intent);
-                return true;
-            } catch (Exception e2) {
-                Log.e(TAG, "Error al ejecutar Media Pause con Intent", e2);
-                return false;
-            }
-        }
-    }
-
-    private static boolean executeMediaNext(Context context) {
-        try {
-            Instrumentation inst = new Instrumentation();
-            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_MEDIA_NEXT);
-            return true;
-        } catch (SecurityException e) {
-            Log.e(TAG, "SecurityException al ejecutar Media Next con KeyEvent (permiso denegado), intentando con Intent", e);
-            try {
-                Intent intent = new Intent(Intent.ACTION_MEDIA_BUTTON);
-                intent.putExtra(Intent.EXTRA_KEY_EVENT, new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_NEXT));
-                context.sendBroadcast(intent);
-                intent.putExtra(Intent.EXTRA_KEY_EVENT, new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_NEXT));
-                context.sendBroadcast(intent);
-                return true;
-            } catch (Exception e2) {
-                Log.e(TAG, "Error al ejecutar Media Next con Intent", e2);
-                return false;
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Error al ejecutar Media Next con KeyEvent, intentando con Intent", e);
-            try {
-                Intent intent = new Intent(Intent.ACTION_MEDIA_BUTTON);
-                intent.putExtra(Intent.EXTRA_KEY_EVENT, new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_NEXT));
-                context.sendBroadcast(intent);
-                intent.putExtra(Intent.EXTRA_KEY_EVENT, new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_NEXT));
-                context.sendBroadcast(intent);
-                return true;
-            } catch (Exception e2) {
-                Log.e(TAG, "Error al ejecutar Media Next con Intent", e2);
-                return false;
-            }
-        }
-    }
-
-    private static boolean executeMediaPrevious(Context context) {
-        try {
-            Instrumentation inst = new Instrumentation();
-            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_MEDIA_PREVIOUS);
-            return true;
-        } catch (SecurityException e) {
-            Log.e(TAG, "SecurityException al ejecutar Media Previous con KeyEvent (permiso denegado), intentando con Intent", e);
-            try {
-                Intent intent = new Intent(Intent.ACTION_MEDIA_BUTTON);
-                intent.putExtra(Intent.EXTRA_KEY_EVENT, new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PREVIOUS));
-                context.sendBroadcast(intent);
-                intent.putExtra(Intent.EXTRA_KEY_EVENT, new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PREVIOUS));
-                context.sendBroadcast(intent);
-                return true;
-            } catch (Exception e2) {
-                Log.e(TAG, "Error al ejecutar Media Previous con Intent", e2);
-                return false;
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Error al ejecutar Media Previous con KeyEvent, intentando con Intent", e);
-            try {
-                Intent intent = new Intent(Intent.ACTION_MEDIA_BUTTON);
-                intent.putExtra(Intent.EXTRA_KEY_EVENT, new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PREVIOUS));
-                context.sendBroadcast(intent);
-                intent.putExtra(Intent.EXTRA_KEY_EVENT, new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PREVIOUS));
-                context.sendBroadcast(intent);
-                return true;
-            } catch (Exception e2) {
-                Log.e(TAG, "Error al ejecutar Media Previous con Intent", e2);
-                return false;
-            }
-        }
-    }
-
-
-    private static boolean executeAnswerCall(Context context) {
-        try {
-            Instrumentation inst = new Instrumentation();
-            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_CALL);
-            return true;
-        } catch (SecurityException e) {
-            Log.e(TAG, "SecurityException al ejecutar Answer Call con KeyEvent (permiso denegado), intentando con TelecomManager", e);
-            try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    TelecomManager telecomManager = (TelecomManager) context.getSystemService(Context.TELECOM_SERVICE);
-                    if (telecomManager != null && telecomManager.isInCall()) {
-                        telecomManager.acceptRingingCall();
-                        return true;
-                    }
-                }
-                Intent answerIntent = new Intent(Intent.ACTION_ANSWER);
-                answerIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                context.startActivity(answerIntent);
-                return true;
-            } catch (Exception e2) {
-                Log.e(TAG, "Error al ejecutar Answer Call con métodos alternativos", e2);
-                return false;
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Error al ejecutar Answer Call con KeyEvent, intentando con TelecomManager", e);
-            try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    TelecomManager telecomManager = (TelecomManager) context.getSystemService(Context.TELECOM_SERVICE);
-                    if (telecomManager != null && telecomManager.isInCall()) {
-                        telecomManager.acceptRingingCall();
-                        return true;
-                    }
-                }
-                Intent answerIntent = new Intent(Intent.ACTION_ANSWER);
-                answerIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                context.startActivity(answerIntent);
-                return true;
-            } catch (Exception e2) {
-                Log.e(TAG, "Error al ejecutar Answer Call con métodos alternativos", e2);
-                return false;
-            }
-        }
-    }
-
-    private static boolean executeEndCall(Context context) {
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                TelecomManager telecomManager = (TelecomManager) context.getSystemService(Context.TELECOM_SERVICE);
-                if (telecomManager != null && telecomManager.isInCall()) {
-                    telecomManager.endCall();
-                    return true;
-                }
-            }
-
-            Instrumentation inst = new Instrumentation();
-            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_ENDCALL);
-            return true;
-        } catch (SecurityException e) {
-            Log.e(TAG, "SecurityException al ejecutar End Call con KeyEvent (permiso denegado)", e);
-            return false;
-        } catch (Exception e) {
-            Log.e(TAG, "Error al ejecutar End Call", e);
-            return false;
-        }
-    }
-
-
-    private static boolean executeVoiceAssistant(Context context) {
-        try {
-            Instrumentation inst = new Instrumentation();
-            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_VOICE_ASSIST);
-            return true;
-        } catch (SecurityException e) {
-            Log.e(TAG, "SecurityException al ejecutar Voice Assistant con KeyEvent (permiso denegado), intentando con Intent", e);
-            try {
-                Intent intent = new Intent(Intent.ACTION_VOICE_COMMAND);
-                intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                context.startActivity(intent);
-                return true;
-            } catch (Exception e2) {
-                Log.e(TAG, "Error al ejecutar Voice Assistant con ACTION_VOICE_COMMAND, intentando con ACTION_SEARCH", e2);
-                try {
-                    Intent searchIntent = new Intent(Intent.ACTION_SEARCH);
-                    searchIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    context.startActivity(searchIntent);
-                    return true;
-                } catch (Exception e3) {
-                    Log.e(TAG, "Error al ejecutar Voice Assistant con métodos alternativos", e3);
-                    return false;
-                }
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Error al ejecutar Voice Assistant con KeyEvent, intentando con Intent", e);
-            try {
-                Intent intent = new Intent(Intent.ACTION_VOICE_COMMAND);
-                intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                context.startActivity(intent);
-                return true;
-            } catch (Exception e2) {
-                Log.e(TAG, "Error al ejecutar Voice Assistant con ACTION_VOICE_COMMAND, intentando con ACTION_SEARCH", e2);
-                try {
-                    Intent searchIntent = new Intent(Intent.ACTION_SEARCH);
-                    searchIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    context.startActivity(searchIntent);
-                    return true;
-                } catch (Exception e3) {
-                    Log.e(TAG, "Error al ejecutar Voice Assistant con métodos alternativos", e3);
-                    return false;
-                }
-            }
-        }
-    }
-
-
-    private static boolean executeHideDock(Context context) {
-        try {
-
-            Intent intent = new Intent("HIDE_DOCK_ACTION");
-            intent.setPackage(context.getPackageName());
-            context.sendBroadcast(intent);
-            return true;
-        } catch (Exception e) {
-            Log.e(TAG, "Error al ejecutar Hide Dock", e);
-            return false;
-        }
+    private static boolean hideDock(Context context) {
+        Intent intent = new Intent(DockIntents.ACTION_HIDE_DOCK);
+        intent.setPackage(context.getPackageName());
+        context.sendBroadcast(intent);
+        return true;
     }
 }
-

@@ -34,10 +34,10 @@ public class ActivityUtils {
                 Intent launchIntent = pm.getLaunchIntentForPackage(packageName);
                 if (launchIntent != null && launchIntent.getComponent() != null) {
                     mainLauncherActivityName = launchIntent.getComponent().getClassName();
-                    Log.d(TAG, "Activity principal del launcher para " + packageName + ": " + mainLauncherActivityName);
+                    Log.d(TAG, "启动器主 Activity，应用 " + packageName + ": " + mainLauncherActivityName);
                 }
             } catch (Exception e) {
-                Log.w(TAG, "Error al obtener launch intent para " + packageName, e);
+                Log.w(TAG, "获取启动 Intent 失败：" + packageName, e);
             }
 
 
@@ -82,7 +82,7 @@ public class ActivityUtils {
                     }
                 }
             } catch (Exception e) {
-                Log.w(TAG, "Error al obtener activities con CATEGORY_LAUNCHER para " + packageName, e);
+                Log.w(TAG, "获取 CATEGORY_LAUNCHER Activity 失败：" + packageName, e);
             }
 
 
@@ -179,9 +179,9 @@ public class ActivityUtils {
                         }
                     }
                 } catch (PackageManager.NameNotFoundException e) {
-                    Log.w(TAG, "Paquete no encontrado: " + packageName);
+                    Log.w(TAG, "未找到应用包：" + packageName);
                 } catch (Exception e) {
-                    Log.w(TAG, "Error al obtener activities del paquete " + packageName, e);
+                    Log.w(TAG, "获取应用包的 Activity 失败：" + packageName, e);
                 }
             }
 
@@ -226,20 +226,20 @@ public class ActivityUtils {
                         }
                     }
                 } catch (Exception e) {
-                    Log.w(TAG, "Error al obtener activities con ACTION_VIEW para " + packageName, e);
+                    Log.w(TAG, "获取 ACTION_VIEW Activity 失败：" + packageName, e);
                 }
             }
 
 
             for (com.joshepw.nexusfloatinghelper.ActivityInfo activity : activities) {
                 if (activity.isMainLauncher()) {
-                    Log.d(TAG, "Activity principal encontrada: " + activity.getActivityName() + " (" + activity.getLabel() + ")");
+                    Log.d(TAG, "找到主 Activity：" + activity.getActivityName() + " (" + activity.getLabel() + ")");
                 }
             }
 
-            Log.d(TAG, "Total encontradas " + activities.size() + " activities para " + packageName);
+            Log.d(TAG, "共找到 " + activities.size() + " 个 Activity，应用 " + packageName);
         } catch (Exception e) {
-            Log.e(TAG, "Error general al obtener activities para " + packageName, e);
+            Log.e(TAG, "获取 Activity 出错：" + packageName, e);
         }
 
         return activities;
@@ -327,13 +327,13 @@ public class ActivityUtils {
                     }
                 }
             } catch (PackageManager.NameNotFoundException e) {
-                Log.w(TAG, "Paquete no encontrado: " + packageName);
+                Log.w(TAG, "未找到应用包：" + packageName);
             } catch (Exception e) {
-                Log.w(TAG, "Error al obtener activities no lanzables para " + packageName, e);
+                Log.w(TAG, "获取不可启动的 Activity 失败：" + packageName, e);
             }
 
         } catch (Exception e) {
-            Log.e(TAG, "Error general al obtener todas las activities para " + packageName, e);
+            Log.e(TAG, "获取全部 Activity 出错：" + packageName, e);
         }
 
         return allActivities;

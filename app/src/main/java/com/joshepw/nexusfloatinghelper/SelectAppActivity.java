@@ -57,7 +57,7 @@ public class SelectAppActivity extends AppCompatActivity {
                             finish();
                         }
                     } catch (Exception e) {
-                        android.util.Log.e("SelectAppActivity", "Error al abrir SelectIconActivity", e);
+                        android.util.Log.e("SelectAppActivity", "打开 SelectIconActivity 失败", e);
                         Toast.makeText(SelectAppActivity.this, getString(R.string.error_opening_icon_selection), Toast.LENGTH_SHORT).show();
                     }
                 }
@@ -95,7 +95,7 @@ public class SelectAppActivity extends AppCompatActivity {
                 public void afterTextChanged(Editable s) {}
             });
         } catch (Exception e) {
-            android.util.Log.e("SelectAppActivity", "Error en onCreate", e);
+            android.util.Log.e("SelectAppActivity", "onCreate 出错", e);
             Toast.makeText(this, getString(R.string.error_loading_apps, e.getMessage()), Toast.LENGTH_LONG).show();
             finish();
         }
@@ -130,7 +130,7 @@ public class SelectAppActivity extends AppCompatActivity {
                         }
                     }
                 } catch (Exception e) {
-                    android.util.Log.w("SelectAppActivity", "Error al procesar app: " + e.getMessage());
+                    android.util.Log.w("SelectAppActivity", "处理应用出错：" + e.getMessage());
                 }
             }
 
@@ -148,7 +148,7 @@ public class SelectAppActivity extends AppCompatActivity {
                 }
             }
         } catch (Exception e) {
-            android.util.Log.e("SelectAppActivity", "Error en applyFilters", e);
+            android.util.Log.e("SelectAppActivity", "筛选出错", e);
         }
     }
 
@@ -182,14 +182,14 @@ public class SelectAppActivity extends AppCompatActivity {
                             Toast.makeText(this, getString(R.string.error_enter_package), Toast.LENGTH_SHORT).show();
                         }
                     } catch (Exception e) {
-                        android.util.Log.e("SelectAppActivity", "Error en diálogo manual", e);
+                        android.util.Log.e("SelectAppActivity", "手动输入对话框出错", e);
                         Toast.makeText(this, getString(R.string.error_generic, e.getMessage()), Toast.LENGTH_SHORT).show();
                     }
                 })
                 .setNegativeButton(getString(R.string.button_cancel), null)
                 .show();
         } catch (Exception e) {
-            android.util.Log.e("SelectAppActivity", "Error al mostrar diálogo manual", e);
+            android.util.Log.e("SelectAppActivity", "显示手动输入对话框失败", e);
             Toast.makeText(this, getString(R.string.error_showing_dialog, e.getMessage()), Toast.LENGTH_SHORT).show();
         }
     }

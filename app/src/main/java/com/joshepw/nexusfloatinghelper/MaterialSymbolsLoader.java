@@ -58,18 +58,18 @@ public class MaterialSymbolsLoader {
                     String unicode = new String(chars);
                     loadedIconMap.put(iconName, unicode);
                 } catch (NumberFormatException e) {
-                    Log.w(TAG, "Error al parsear código hex para " + iconName + ": " + hexCode);
+                    Log.w(TAG, "解析图标十六进制码失败：" + iconName + ": " + hexCode);
                 } catch (IllegalArgumentException e) {
-                    Log.w(TAG, "Código Unicode inválido para " + iconName + ": " + hexCode);
+                    Log.w(TAG, "无效的 Unicode 码：" + iconName + ": " + hexCode);
                 }
             }
 
-            Log.d(TAG, "Cargados " + loadedIconMap.size() + " iconos desde codepoints.json");
+            Log.d(TAG, "已从 codepoints.json 加载 " + loadedIconMap.size() + " 个图标");
             return loadedIconMap;
 
         } catch (Exception e) {
-            Log.w(TAG, "No se pudo cargar codepoints.json: " + e.getMessage());
-            Log.w(TAG, "Usando mapeo manual como fallback");
+            Log.w(TAG, "无法加载 codepoints.json：" + e.getMessage());
+            Log.w(TAG, "改用内置的图标映射");
 
             loadedIconMap = null;
             return null;

@@ -1,9 +1,43 @@
-# Changelog
+# 更新日志
 
-All notable changes to Floating Dock will be documented in this file.
+本文件记录悬浮 Dock 的所有重要变更。
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
+1.0.2 及更早的条目为原作者 joshepw 的记录，保留原文。
+
+## [1.1.0] - 2026-12-07
+
+### 新增
+- 无障碍服务 `DockAccessibilityService`：通过 `performGlobalAction` 实现返回、主页、最近任务（配置为不读取窗口内容）
+- 主界面“权限与设置”区：显示悬浮窗、无障碍、通知、通话权限状态，一键跳转；小米/HyperOS 自启动与省电设置指引
+- Android 13+ 通知权限 `POST_NOTIFICATIONS`
+- 拖动后的位置会被保存（新增键 `drag_position_x` / `drag_position_y`，旧键全部保留）
+- 屏幕旋转 / 尺寸变化后自动重新定位
+- 简体中文成为默认语言（`values/`），英文移至 `values-en/`，保留西班牙文
+
+### 修复
+- 返回、最近任务在普通手机上无效（旧实现依赖签名级 INJECT_EVENTS 权限，且在主线程调用 `Instrumentation`）
+- 音量、媒体键改用 `AudioManager`，不再发送可被任意应用接收的 `MEDIA_BUTTON` 广播
+- 接听电话不再依赖 READ_PHONE_STATE，未授权时给出提示
+- 配置变化后原生应用图标被染成纯色
+- 可拖动与非可拖动模式下“居中”位置计算不一致；位置计算逻辑重复 4 份
+- 隐藏 / 显示动画未取消导致的抖动；x、y 两个动画各自刷新窗口
+- 检查更新：非 200 响应和无 APK 时在后台线程回调导致崩溃；Activity 关闭后仍弹窗；`v1.0.2-beta` 类版本号解析失败
+- Dock 列表 JSON 损坏时应用崩溃
+- 修改“可拖动”或保存设置时不再停止再重启服务
+
+### 安全
+- 开机接收器不再监听任意应用的 `PACKAGE_REPLACED`、`QUICKBOOT_POWERON`（可被其他应用伪造）、`LOCKED_BOOT_COMPLETED`（解锁前读取加密存储会崩溃），去掉 priority 和 directBootAware
+- 服务内部广播在所有 Android 版本上都以不导出方式注册
+- 检查更新改为指向 Zero-hhac/FloatingDock，并且只在浏览器中打开经过校验的 Releases 链接，删除应用内 APK 下载（原实现未校验下载地址，文件名取自 tag 存在路径穿越风险）
+- 删除权限：MODIFY_PHONE_STATE、GET_TASKS、PACKAGE_USAGE_STATS、READ_PHONE_STATE、REQUEST_INSTALL_PACKAGES、WRITE_EXTERNAL_STORAGE
+
+### 重构
+- `BackgroundService`（2034 行）拆分为 `BackgroundService`、`DockWindowController`、`DockPositionCalculator`、`DockTouchListener`、`DockBackground`、`DockIconFactory`、`AppLauncher`、`ServiceStarter`、`DockIntents`
+- `MainActivity`（1178 行）拆分为 `MainActivity`、`SettingsBinder`、`PermissionHelper`；改用 Activity Result API 和 `getBindingAdapterPosition`
+- 前台服务使用 `ServiceCompat.startForeground` 并声明 `specialUse` 类型及用途说明
+- 依赖升级：appcompat 1.7.1、material 1.12.0、activity 1.10.1、constraintlayout 2.2.1、recyclerview 1.4.0、gson 2.13.1（移入版本目录）
+- 注释、日志全部汉化；删除未使用的布局 `gesture_slider.xml` 和误提交的 APK、IDE 文件
 
 ## [1.0.2] - 2025-11-15
 

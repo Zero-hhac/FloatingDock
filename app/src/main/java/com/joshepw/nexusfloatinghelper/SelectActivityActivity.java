@@ -34,7 +34,7 @@ public class SelectActivityActivity extends AppCompatActivity {
 
             packageName = getIntent().getStringExtra("package_name");
             if (packageName == null || packageName.isEmpty()) {
-                android.util.Log.e("SelectActivityActivity", "Package name no proporcionado");
+                android.util.Log.e("SelectActivityActivity", "未提供包名");
                 Toast.makeText(this, getString(R.string.error_package_not_provided), Toast.LENGTH_SHORT).show();
                 finish();
                 return;
@@ -51,10 +51,10 @@ public class SelectActivityActivity extends AppCompatActivity {
 
             List<ActivityInfo> allActivities = ActivityUtils.getAllActivities(this, packageName);
 
-            android.util.Log.d("SelectActivityActivity", "Activities encontradas: " + (allActivities != null ? allActivities.size() : 0));
+            android.util.Log.d("SelectActivityActivity", "找到的 Activity 数量：" + (allActivities != null ? allActivities.size() : 0));
 
             if (allActivities == null || allActivities.isEmpty()) {
-                android.util.Log.w("SelectActivityActivity", "No se encontraron activities para " + packageName);
+                android.util.Log.w("SelectActivityActivity", "未找到该应用的 Activity：" + packageName);
 
                 Intent intent = new Intent(SelectActivityActivity.this, SelectIconActivity.class);
                 intent.putExtra("package_name", packageName);
@@ -100,7 +100,7 @@ public class SelectActivityActivity extends AppCompatActivity {
                 @Override
                 public void onActivityClick(ActivityInfo activityInfo) {
                     try {
-                        android.util.Log.d("SelectActivityActivity", "Activity seleccionada: " + activityInfo.getActivityName());
+                        android.util.Log.d("SelectActivityActivity", "已选择 Activity：" + activityInfo.getActivityName());
                         Intent intent = new Intent(SelectActivityActivity.this, SelectIconActivity.class);
                         intent.putExtra("package_name", activityInfo.getPackageName());
                         intent.putExtra("activity_name", activityInfo.getActivityName());
@@ -116,7 +116,7 @@ public class SelectActivityActivity extends AppCompatActivity {
                         startActivity(intent);
                         finish();
                     } catch (Exception e) {
-                        android.util.Log.e("SelectActivityActivity", "Error al seleccionar activity", e);
+                        android.util.Log.e("SelectActivityActivity", "选择 Activity 出错", e);
                         Toast.makeText(SelectActivityActivity.this, getString(R.string.error_selecting_activity), Toast.LENGTH_SHORT).show();
                     }
                 }
@@ -143,7 +143,7 @@ public class SelectActivityActivity extends AppCompatActivity {
             });
 
         } catch (Exception e) {
-            android.util.Log.e("SelectActivityActivity", "Error en onCreate", e);
+            android.util.Log.e("SelectActivityActivity", "onCreate 出错", e);
             Toast.makeText(this, getString(R.string.error_generic, e.getMessage()), Toast.LENGTH_SHORT).show();
             finish();
         }
@@ -202,7 +202,7 @@ public class SelectActivityActivity extends AppCompatActivity {
                 adapter.updateList(filteredOrdered);
             }
         } catch (Exception e) {
-            android.util.Log.e("SelectActivityActivity", "Error en applyFilters", e);
+            android.util.Log.e("SelectActivityActivity", "筛选出错", e);
         }
     }
 }

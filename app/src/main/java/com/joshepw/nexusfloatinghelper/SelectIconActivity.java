@@ -46,7 +46,7 @@ public class SelectIconActivity extends AppCompatActivity {
 
 
             if ((packageName == null || packageName.isEmpty()) && (actionId == null || actionId.isEmpty())) {
-                android.util.Log.e("SelectIconActivity", "Package name y action_id son null o vacíos");
+                android.util.Log.e("SelectIconActivity", "包名和 action_id 都为空");
                 finish();
                 return;
             }
@@ -115,7 +115,7 @@ public class SelectIconActivity extends AppCompatActivity {
 
                     finish();
                 } catch (Exception e) {
-                    android.util.Log.e("SelectIconActivity", "Error al guardar app/acción", e);
+                    android.util.Log.e("SelectIconActivity", "保存应用/动作失败", e);
                     android.widget.Toast.makeText(this, getString(R.string.error_saving, e.getMessage()), android.widget.Toast.LENGTH_SHORT).show();
                 }
             }, finalPackageName != null ? finalPackageName : "");
@@ -155,7 +155,7 @@ public class SelectIconActivity extends AppCompatActivity {
                 public void afterTextChanged(Editable s) {}
             });
         } catch (Exception e) {
-            android.util.Log.e("SelectIconActivity", "Error en onCreate", e);
+            android.util.Log.e("SelectIconActivity", "onCreate 出错", e);
             android.widget.Toast.makeText(this, getString(R.string.error_loading_icons, e.getMessage()), android.widget.Toast.LENGTH_LONG).show();
             finish();
         }
@@ -188,7 +188,7 @@ public class SelectIconActivity extends AppCompatActivity {
                 adapter.updateList(filteredIcons);
             }
         } catch (Exception e) {
-            android.util.Log.e("SelectIconActivity", "Error en applyFilters", e);
+            android.util.Log.e("SelectIconActivity", "筛选出错", e);
         }
     }
 

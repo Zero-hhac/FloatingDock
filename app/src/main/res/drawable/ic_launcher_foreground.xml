@@ -3,18 +3,18 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- 3 círculos blancos centrados horizontalmente -->
-    <!-- Círculo izquierdo (radio 8, posición x=30) -->
+    <!-- 3 个水平居中的白色圆点 -->
+    <!-- 左侧圆点（半径 8，x=30） -->
     <path
         android:fillColor="#FFFFFF"
         android:pathData="M30,54m-8,0a8,8 0,1 1,16 0a8,8 0,1 1,-16 0" />
     
-    <!-- Círculo centro (radio 8, posición x=54) -->
+    <!-- 中间圆点（半径 8，x=54） -->
     <path
         android:fillColor="#FFFFFF"
         android:pathData="M54,54m-8,0a8,8 0,1 1,16 0a8,8 0,1 1,-16 0" />
     
-    <!-- Círculo derecho (radio 8, posición x=78) -->
+    <!-- 右侧圆点（半径 8，x=78） -->
     <path
         android:fillColor="#FFFFFF"
         android:pathData="M78,54m-8,0a8,8 0,1 1,16 0a8,8 0,1 1,-16 0" />

@@ -44,10 +44,10 @@ public class MaterialIconDrawable extends Drawable {
                 try {
                     typeface = Typeface.createFromAsset(context.getAssets(), "fonts/MaterialIcons-Regular.ttf");
                     paint.setTypeface(typeface);
-                    android.util.Log.w("MaterialIconDrawable", "Usando fuente Material Icons como fallback");
+                    android.util.Log.w("MaterialIconDrawable", "改用 Material Icons 字体作为备用");
                 } catch (Exception e3) {
 
-                    android.util.Log.e("MaterialIconDrawable", "Error al cargar fuente: " + e3.getMessage());
+                    android.util.Log.e("MaterialIconDrawable", "加载字体失败：" + e3.getMessage());
                     typeface = Typeface.DEFAULT;
                     paint.setTypeface(typeface);
                 }
